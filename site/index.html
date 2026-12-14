@@ -1,0 +1,28 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>台股美股多空儀表板</title>
+<style>
+:root{color-scheme:light dark}
+body{font:15px/1.5 system-ui,sans-serif;max-width:960px;margin:auto;padding:16px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+.c{border:1px solid #8886;border-radius:10px;padding:12px}
+b.n{font-size:30px;display:block}.up{color:#d1344b}.dn{color:#178a65}
+svg{width:100%;height:70px}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #8884;padding:5px;text-align:right}td:first-child,th:first-child{text-align:left}
+</style>
+<h1>台股美股多空儀表板</h1><div id="app">載入中…</div>
+<script>
+const sign=v=>v>0?"up":v<0?"dn":"";
+const line=a=>{if(a.length<2)return"";const l=Math.min(...a),h=Math.max(...a);return `<svg viewBox="0 0 200 60" preserveAspectRatio="none"><polyline fill="none" stroke="currentColor" stroke-width="2" points="${a.map((v,i)=>i*200/(a.length-1)+","+(55-(v-l)/(h-l||1)*50)).join(" ")}"/></svg>`};
+const cards=(q,fx)=>`<div class="g">${q.map(x=>`<div class="c">${x.name}<b class="n">${x.last}</b><span class="${sign(x.chg)}">20 日${fx?"匯率值":""} ${x.chg>0?"+":""}${x.chg}%</span>（至 ${x.date}）${line(x.series)}</div>`).join("")}</div>`;
+async function load(){
+ try{const d=await(await fetch("data.json?"+Date.now())).json();
+ document.getElementById("app").innerHTML=`<p>更新時間（台北）：${d.updated}</p>
+ <div class="g">${[["美股","us"],["台股","tw"]].map(([n,k])=>`<div class="c">${n}上漲機率<b class="n">${d.prob[k]??"資料不足"}${d.prob[k]!=null?"%":""}</b>${line(d.history.map(h=>h[k]).filter(v=>v!=null))}</div>`).join("")}</div>
+ <h2>因子分數</h2><table><tr><th>因子<th>權重<th>美股<th>台股</tr>${d.factors.map(f=>`<tr><td>${f.name}<td>${f.weight}%${["us","tw"].map(k=>`<td class="${sign(f[k])}">${f[k]??"缺"}`).join("")}`).join("")}</table>
+ <h2>GDP 全年預測（手動資料 ${d.manual_as_of}）</h2><div class="g">${Object.entries(d.gdp).map(([n,g])=>`<div class="c">${n}<b class="n">${g[2026]}% → ${g[2027]}%</b>${g[2027]<0?"衰退":g[2027]<g[2026]?"成長放緩":"成長加快"}</div>`).join("")}</div>
+ <h2>亞幣（1 美元兌本幣，線往上＝貶值）</h2>${cards(d.fx,1)}
+ <h2>市場與商品（價格表現，非資金流量）</h2>${cards(d.markets)}
+ ${d.errors.length?`<p class="up">抓取失敗：${d.errors.join("；")}</p>`:""}`;
+ }catch(e){document.getElementById("app").textContent="讀不到 data.json，請先執行 update.py"}
+}
+load();setInterval(load,600000);
+</script></html>
